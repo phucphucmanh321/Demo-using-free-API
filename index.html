@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản Lý Sinh Viên</title>
+    
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f0f2f5;
+            padding: 20px;
+        }
+        h1 { color: #1a1a1a; margin-bottom: 30px; }
+        
+        /* Grid Layout */
+        .student-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 25px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Card Style */
+        .student-card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            overflow: hidden;
+            transition: all 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            position: relative;
+        }
+        .student-card:hover { transform: translateY(-5px); box-shadow: 0 8px 16px rgba(0,0,0,0.12); }
+        
+        .student-avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 4px solid #e1e4e8;
+            margin-bottom: 15px;
+        }
+
+        .student-info { width: 100%; text-align: center; }
+        .student-info h3 { font-size: 1.1rem; color: #2c3e50; font-weight: bold; }
+        
+        .info-row {
+            display: flex; justify-content: space-between;
+            background: #f8f9fa; padding: 8px 12px;
+            border-radius: 6px; margin-bottom: 5px; font-size: 0.9em;
+        }
+        
+        /* Action Buttons */
+        .action-buttons {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            justify-content: center;
+        }
+        .btn-action { flex: 1; font-size: 0.85rem; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1 class="text-center">📋 QUẢN LÝ SINH VIÊN</h1>
+        
+        <div class="d-flex justify-content-end mb-4" style="max-width: 1200px; margin: 0 auto;">
+            <button class="btn btn-success font-weight-bold shadow-sm" onclick="openAddModal()">
+                <i class="fas fa-plus-circle"></i> Thêm Sinh Viên Mới
+            </button>
+        </div>
+
+        <div id="loading" class="text-center">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 font-weight-bold text-muted">Đang tải dữ liệu...</p>
+        </div>
+
+        <div id="student-list" class="student-list"></div>
+    </div>
+
+    <div class="modal fade" id="studentModal" tabindex="-1" role="dialog">
+        <div class="modal-dialog" role="document">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="modalTitle">Thông tin sinh viên</h5>
+                    <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+                <div class="modal-body">
+                    <form id="studentForm">
+                        <input type="hidden" id="studentId">
+
+                        <div class="form-group">
+                            <label>Họ và Tên</label>
+                            <input type="text" class="form-control" id="name" required placeholder="Ví dụ: Nguyễn Văn A">
+                        </div>
+                        <div class="form-group">
+                            <label>Số điện thoại / MSSV</label>
+                            <input type="text" class="form-control" id="phone" required placeholder="Ví dụ: 0909123456">
+                        </div>
+                        <div class="form-group">
+                            <label>Link Avatar (URL)</label>
+                            <input type="url" class="form-control" id="avatar" placeholder="Link ảnh (nếu có)">
+                            <small class="text-muted">Để trống sẽ dùng ảnh mặc định.</small>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-dismiss="modal">Hủy</button>
+                    <button type="button" class="btn btn-primary" onclick="saveStudent()">Lưu thông tin</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        // === CẤU HÌNH API ===
+        const API_URL = 'https://698591da6964f10bf2539a72.mockapi.io/api/v1/allSinhvien';
+
+        // === 1. GET: Lấy danh sách ===
+        async function fetchStudents() {
+            const listElement = document.getElementById('student-list');
+            const loadingElement = document.getElementById('loading');
+
+            try {
+                listElement.innerHTML = ''; // Xóa cũ
+                loadingElement.style.display = 'block';
+
+                const response = await fetch(API_URL);
+                const students = await response.json();
+                
+                loadingElement.style.display = 'none';
+
+                if (students.length === 0) {
+                    listElement.innerHTML = '<p class="text-center w-100">Chưa có dữ liệu.</p>';
+                    return;
+                }
+
+                // Sắp xếp ID giảm dần để thấy người mới thêm lên đầu
+                students.sort((a, b) => b.id - a.id);
+
+                students.forEach(student => {
+                    // Xử lý dữ liệu an toàn
+                    const id = student.id;
+                    const name = student.name || student.Name || 'Chưa đặt tên';
+                    const phone = student.phone || student.Phone || '---';
+                    const avatar = student.avatar || student.Avatar || '';
+                    const fallbackImg = 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+
+                    const card = `
+                        <div class="student-card">
+                            <img src="${avatar}" class="student-avatar" onerror="this.src='${fallbackImg}'">
+                            <div class="student-info">
+                                <h3>${name}</h3>
+                                <div class="info-row">
+                                    <span class="label">ID:</span> <span class="value">#${id}</span>
+                                </div>
+                                <div class="info-row">
+                                    <span class="label">SĐT:</span> <span class="value">${phone}</span>
+                                </div>
+                            </div>
+                            <div class="action-buttons">
+                                <button class="btn btn-info btn-action" onclick="openEditModal('${id}')">
+                                    <i class="fas fa-edit"></i> Sửa
+                                </button>
+                                <button class="btn btn-danger btn-action" onclick="deleteStudent('${id}')">
+                                    <i class="fas fa-trash"></i> Xóa
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    listElement.innerHTML += card;
+                });
+
+            } catch (error) {
+                console.error(error);
+                loadingElement.innerHTML = `<p class="text-danger">Lỗi kết nối: ${error.message}</p>`;
+            }
+        }
+
+        // === 2. CHUẨN BỊ MODAL ===
+        
+        // Mở form thêm mới
+        function openAddModal() {
+            document.getElementById('studentForm').reset();
+            document.getElementById('studentId').value = ''; // ID rỗng => Thêm mới
+            document.getElementById('modalTitle').innerText = "Thêm Sinh Viên Mới";
+            $('#studentModal').modal('show'); // jQuery mở modal
+        }
+
+        // Mở form sửa (đổ dữ liệu cũ vào)
+        async function openEditModal(id) {
+            try {
+                // Gọi API lấy thông tin 1 người
+                const response = await fetch(`${API_URL}/${id}`);
+                const data = await response.json();
+
+                // Điền vào form
+                document.getElementById('studentId').value = data.id;
+                document.getElementById('name').value = data.name || data.Name;
+                document.getElementById('phone').value = data.phone || data.Phone;
+                document.getElementById('avatar').value = data.avatar || data.Avatar;
+
+                document.getElementById('modalTitle').innerText = `Sửa thông tin SV #${data.id}`;
+                $('#studentModal').modal('show');
+
+            } catch (error) {
+                alert('Không lấy được thông tin sinh viên!');
+            }
+        }
+
+        // === 3. CREATE & UPDATE: Lưu dữ liệu ===
+        async function saveStudent() {
+            const id = document.getElementById('studentId').value;
+            const name = document.getElementById('name').value;
+            const phone = document.getElementById('phone').value;
+            let avatar = document.getElementById('avatar').value;
+
+            // Validate đơn giản
+            if (!name || !phone) {
+                alert("Vui lòng nhập Tên và Số điện thoại!");
+                return;
+            }
+            // Ảnh mặc định nếu không nhập
+            if (!avatar) avatar = 'https://cdn-icons-png.flaticon.com/512/3135/3135715.png';
+
+            const payload = { name, phone, avatar };
+            
+            // Logic: Có ID thì PUT (Sửa), Không ID thì POST (Thêm)
+            const method = id ? 'PUT' : 'POST';
+            const url = id ? `${API_URL}/${id}` : API_URL;
+
+            try {
+                const res = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (res.ok) {
+                    $('#studentModal').modal('hide'); // Đóng modal
+                    fetchStudents(); // Tải lại danh sách
+                } else {
+                    alert('Lỗi khi lưu dữ liệu!');
+                }
+            } catch (error) {
+                console.error(error);
+                alert('Có lỗi xảy ra!');
+            }
+        }
+
+        // === 4. DELETE: Xóa sinh viên ===
+        async function deleteStudent(id) {
+            if (confirm(`Bạn có chắc muốn xóa sinh viên ID: ${id} không?`)) {
+                try {
+                    await fetch(`${API_URL}/${id}`, {
+                        method: 'DELETE'
+                    });
+                    fetchStudents(); // Tải lại danh sách sau khi xóa
+                } catch (error) {
+                    alert('Xóa thất bại!');
+                }
+            }
+        }
+
+        // Chạy lần đầu
+        fetchStudents();
+    </script>
+</body>
+</html>
