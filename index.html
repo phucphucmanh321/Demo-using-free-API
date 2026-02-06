@@ -71,6 +71,53 @@
 </head>
 <body>
 
+    <table class="table table-striped">
+            <thead>
+                <tr>
+                <th scope="col">#</th>
+                <th scope="col">MSSV</th>
+                <th scope="col">Họ và tên</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <th scope="row">1</th>
+                    <td>Nguyễn Thanh Hoài</td>
+                    <td>DH52200700</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">2</th>
+                    <td>Võ Văn Chí Thắng</td>
+                    <td>DH52201445</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">3</th>
+                    <td>Ngô Hải	Triều</td>
+                    <td>DH52201643</td>
+                </tr>
+
+                <tr>
+                    <th scope="row">4</th>
+                    <td>Đinh Dương Yến	Ngọc</td>
+                    <td>DH52201105</td>
+                </tr>
+                <tr>
+                    <th scope="row">5</th>
+                    <td>Trang Mạnh Phúc</td>
+                    <td>DH52203917</td>
+                </tr>
+                <tr>
+                    <th scope="row">6</th>
+                    <td>Lê Hữu Minh	Quân</td>
+                    <td>DH52201286</td>
+                </tr>
+
+            </tbody>
+            </table>
+    </div>
+
     <div class="container">
         <h1 class="text-center">📋 QUẢN LÝ SINH VIÊN</h1>
         
@@ -155,7 +202,7 @@
 
                 students.forEach(student => {
                     // Xử lý dữ liệu an toàn
-                    const id = student.id;
+                    const id = student.Id;
                     const name = student.name || student.Name || 'Chưa đặt tên';
                     const phone = student.phone || student.Phone || '---';
                     const avatar = student.avatar || student.Avatar || '';
@@ -206,16 +253,16 @@
         async function openEditModal(id) {
             try {
                 // Gọi API lấy thông tin 1 người
-                const response = await fetch(`${API_URL}/${id}`);
+                const response = await fetch(`${API_URL}/${id}`,{method: 'PUT'});
                 const data = await response.json();
 
                 // Điền vào form
-                document.getElementById('studentId').value = data.id;
+                document.getElementById('studentId').value = data.Id;
                 document.getElementById('name').value = data.name || data.Name;
                 document.getElementById('phone').value = data.phone || data.Phone;
                 document.getElementById('avatar').value = data.avatar || data.Avatar;
 
-                document.getElementById('modalTitle').innerText = `Sửa thông tin SV #${data.id}`;
+                document.getElementById('modalTitle').innerText = `Sửa thông tin SV #${data.Id}`;
                 $('#studentModal').modal('show');
 
             } catch (error) {
@@ -270,6 +317,7 @@
                     await fetch(`${API_URL}/${id}`, {
                         method: 'DELETE'
                     });
+                    alert("đã xóa !");
                     fetchStudents(); // Tải lại danh sách sau khi xóa
                 } catch (error) {
                     alert('Xóa thất bại!');
